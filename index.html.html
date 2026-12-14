@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Statics & Dynamics Pulley Rig Simulator</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --accent: #0f766e;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --success-bg: #dcfce7;
+      --success-text: #15803d;
+      --warn-bg: #fee2e2;
+      --warn-text: #b91c1c;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1060px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      margin: 0 0 4px 0;
+    }
+
+    .subtitle {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .control-group {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    button {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-pull { background: var(--primary); color: #fff; }
+    .btn-pull:hover { background: var(--primary-hover); }
+    .btn-jerk { background: var(--accent); color: #fff; }
+    .btn-jerk:hover { background: #115e59; }
+    .btn-reset { background: #e2e8f0; color: var(--text); flex: 0.7; }
+    .btn-reset:hover { background: #cbd5e1; }
+
+    .metrics {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      display: grid;
+      gap: 7px;
+      font-size: 0.85rem;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .val { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .status {
+      margin-top: 12px;
+      padding: 9px;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .ok { background: var(--success-bg); color: var(--success-text); }
+    .bad { background: var(--warn-bg); color: var(--warn-text); }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 410px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    tr.active-row {
+      background: #eff6ff;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="panel">
+    <h1>Pulley Rig Lab Simulator</h1>
+    <div class="subtitle">Statics & Dynamics (g = 9.81 m/s²)</div>
+
+    <div class="control-group">
+      <label for="setup">1. Rig Configuration</label>
+      <select id="setup">
+        <option value="fixed">Setup 1 — Fixed Pulley (IMA = 1)</option>
+        <option value="movable">Setup 2 — Movable Pulley (IMA = 2)</option>
+        <option value="compound" selected>Setup 3 — Compound 4-Line (IMA = 4)</option>
+      </select>
+    </div>
+
+    <div class="grid-2">
+      <div class="control-group">
+        <label for="mass">Load Mass m (kg)</label>
+        <input type="number" id="mass" value="2.00" min="0.1" max="50" step="0.1" />
+      </div>
+      <div class="control-group">
+        <label for="liftTarget">Target Lift d_load (mm)</label>
+        <input type="number" id="liftTarget" value="200" min="50" max="500" step="10" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="control-group">
+        <label for="blockWeight">Moving Block W_block (N)</label>
+        <input type="number" id="blockWeight" value="1.50" min="0" max="20" step="0.1" />
+      </div>
+      <div class="control-group">
+        <label for="friction">Friction / Sheave (%)</label>
+        <input type="number" id="friction" value="5" min="0" max="30" step="1" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="control-group">
+        <label for="accel">Upward Accel a (m/s²)</label>
+        <input type="number" id="accel" value="0.00" min="0" max="5" step="0.1" />
+      </div>
+      <div class="control-group">
+        <label for="appliedForce">Your Applied Pull (N)</label>
+        <input type="number" id="appliedForce" value="25.00" min="0" max="500" step="0.5" />
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button class="btn-pull" id="steadyBtn">Steady Pull</button>
+      <button class="btn-jerk" id="jerkBtn">Jerk (+0.6 m/s²)</button>
+      <button class="btn-reset" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="metrics">
+      <div class="row"><span>Load Weight (F_load = m·g):</span><span class="val" id="outLoadW">19.62 N</span></div>
+      <div class="row"><span>Ideal Pull Force (F_load / IMA):</span><span class="val" id="outIdealF">4.91 N</span></div>
+      <div class="row"><span>Expected Real Pull (w/ block & friction):</span><span class="val" id="outRealF">6.46 N</span></div>
+      <div class="row"><span>Actual Mech. Advantage (AMA):</span><span class="val" id="outAMA">3.04</span></div>
+      <div class="row"><span>System Efficiency (η = AMA/IMA):</span><span class="val" id="outEff">75.9%</span></div>
+      <div class="row"><span>Ideal Strand Tension T (w/ accel):</span><span class="val" id="outTension">4.91 N</span></div>
+      <div class="row"><span>Live Load Lift / Rope Pulled:</span><span class="val" id="outDist">0 / 0 mm</span></div>
+    </div>
+
+    <div class="status ok" id="statusBox">Pull force exceeds required real effort</div>
+  </div>
+
+  <div class="right-col">
+    <div class="panel">
+      <canvas id="rigCanvas" width="620" height="410"></canvas>
+    </div>
+
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Setup</th>
+            <th>Strands (IMA)</th>
+            <th>Ideal Pull</th>
+            <th>Real Pull</th>
+            <th>Rope Travel</th>
+            <th>AMA</th>
+            <th>Efficiency (η)</th>
+          </tr>
+        </thead>
+        <tbody id="compBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const G = 9.81;
+  const canvas = document.getElementById("rigCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const inputs = {
+    setup: document.getElementById("setup"),
+    mass: document.getElementById("mass"),
+    liftTarget: document.getElementById("liftTarget"),
+    blockWeight: document.getElementById("blockWeight"),
+    friction: document.getElementById("friction"),
+    accel: document.getElementById("accel"),
+    appliedForce: document.getElementById("appliedForce")
+  };
+
+  let progress = 0;
+  let running = false;
+  let rafId = null;
+
+  const configs = {
+    fixed: { name: "Setup 1: Fixed", ima: 1, sheaves: 1, hasMovingBlock: false },
+    movable: { name: "Setup 2: Movable", ima: 2, sheaves: 1, hasMovingBlock: true },
+    compound: { name: "Setup 3: Compound", ima: 4, sheaves: 4, hasMovingBlock: true }
+  };
+
+  function calcForSetup(key) {
+    const cfg = configs[key];
+    const m = Math.max(0, parseFloat(inputs.mass.value) || 0);
+    const dLoad = Math.max(10, parseFloat(inputs.liftTarget.value) || 200);
+    const wBlock = cfg.hasMovingBlock ? Math.max(0, parseFloat(inputs.blockWeight.value) || 0) : 0;
+    const fLoss = Math.max(0, parseFloat(inputs.friction.value) || 0) / 100;
+    const a = Math.max(0, parseFloat(inputs.accel.value) || 0);
+
+    const fLoad = m * G;
+    const idealPull = fLoad / cfg.ima;
+    const dEffort = dLoad * cfg.ima;
+
+    const dynamicTotal = fLoad + wBlock + (m * a);
+    const frictionFactor = Math.pow(1 + fLoss, cfg.sheaves);
+    const realPull = (dynamicTotal / cfg.ima) * frictionFactor;
+
+    const ama = realPull > 0 ? fLoad / realPull : 0;
+    const eff = (ama / cfg.ima) * 100;
+    const strandTension = (m * (G + a)) / cfg.ima;
+
+    return { cfg, m, dLoad, dEffort, fLoad, idealPull, realPull, ama, eff, strandTension };
+  }
+
+  function updateUI() {
+    const activeKey = inputs.setup.value;
+    const data = calcForSetup(activeKey);
+    const userPull = Math.max(0, parseFloat(inputs.appliedForce.value) || 0);
+
+    document.getElementById("outLoadW").textContent = data.fLoad.toFixed(2) + " N";
+    document.getElementById("outIdealF").textContent = data.idealPull.toFixed(2) + " N";
+    document.getElementById("outRealF").textContent = data.realPull.toFixed(2) + " N";
+    document.getElementById("outAMA").textContent = data.ama.toFixed(2);
+    document.getElementById("outEff").textContent = data.eff.toFixed(1) + "%";
+    document.getElementById("outTension").textContent = data.strandTension.toFixed(2) + " N";
+
+    const curLift = Math.round(progress * data.dLoad);
+    const curRope = Math.round(progress * data.dEffort);
+    document.getElementById("outDist").textContent = curLift + " / " + curRope + " mm";
+
+    const statusBox = document.getElementById("statusBox");
+    if (userPull >= data.realPull && data.m > 0) {
+      statusBox.className = "status ok";
+      statusBox.textContent = "Lifting! Applied " + userPull.toFixed(2) + " N >= " + data.realPull.toFixed(2) + " N required";
+    } else {
+      statusBox.className = "status bad";
+      statusBox.textContent = "Stalled: Need at least " + data.realPull.toFixed(2) + " N to overcome load & friction";
+    }
+
+    const tbody = document.getElementById("compBody");
+    tbody.innerHTML = "";
+    Object.keys(configs).forEach(function(k) {
+      const row = calcForSetup(k);
+      const tr = document.createElement("tr");
+      if (k === activeKey) tr.className = "active-row";
+
+      const cells = [
+        row.cfg.name,
+        row.cfg.ima,
+        row.idealPull.toFixed(2) + " N",
+        row.realPull.toFixed(2) + " N",
+        row.dEffort.toFixed(0) + " mm",
+        row.ama.toFixed(2),
+        row.eff.toFixed(1) + "%"
+      ];
+
+      cells.forEach(function(text) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function drawSheave(x, y, r, rot) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#334155";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-r + 3, 0);
+    ctx.lineTo(r - 3, 0);
+    ctx.moveTo(0, -r + 3);
+    ctx.lineTo(0, r - 3);
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#0f172a";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPortalAndRuler(dLoad) {
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(70, 22, 480, 14);
+    ctx.fillRect(85, 36, 14, 345);
+    ctx.fillRect(521, 36, 14, 345);
+    ctx.fillRect(55, 375, 510, 14);
+
+    ctx.strokeStyle = "#64748b";
+    ctx.fillStyle = "#475569";
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "right";
+    for (let y = 80; y <= 350; y += 25) {
+      ctx.beginPath();
+      ctx.moveTo(85, y);
+      ctx.lineTo(77, y);
+      ctx.stroke();
+    }
+    ctx.fillText("Lift: " + Math.round(progress * dLoad) + " mm", 175, 362);
+  }
+
+  function drawLoadMass(x, y, mass, hasBlock) {
+    if (hasBlock) {
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(x - 16, y - 8, 32, 16);
+    }
+    ctx.fillStyle = "#1d4ed8";
+    ctx.strokeStyle = "#1e3a8a";
+    ctx.lineWidth = 2;
+    ctx.fillRect(x - 34, y + 8, 68, 46);
+    ctx.strokeRect(x - 34, y + 8, 68, 46);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(mass.toFixed(2) + " kg", x, y + 35);
+  }
+
+  function drawGauge(x, y, dir, forceVal) {
+    ctx.save();
+    ctx.strokeStyle = "#dc2626";
+    ctx.fillStyle = "#dc2626";
+    ctx.lineWidth = 2.5;
+
+    ctx.fillStyle = "#fef2f2";
+    ctx.fillRect(x - 12, y - 14, 24, 28);
+    ctx.strokeRect(x - 12, y - 14, 24, 28);
+
+    ctx.fillStyle = "#dc2626";
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("Gauge: " + forceVal.toFixed(2) + " N", x + 18, y + 4);
+
+    const endY = dir === "down" ? y + 36 : y - 36;
+    ctx.beginPath();
+    ctx.moveTo(x, dir === "down" ? y + 14 : y - 14);
+    ctx.lineTo(x, endY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    if (dir === "down") {
+      ctx.moveTo(x - 5, endY - 7);
+      ctx.lineTo(x + 5, endY - 7);
+      ctx.lineTo(x, endY + 2);
+    } else {
+      ctx.moveTo(x - 5, endY + 7);
+      ctx.lineTo(x + 5, endY + 7);
+      ctx.lineTo(x, endY - 2);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const key = inputs.setup.value;
+    const data = calcForSetup(key);
+    const liftPx = progress * 95;
+    const rot = progress * Math.PI * 3.5;
+
+    drawPortalAndRuler(data.dLoad);
+
+    ctx.strokeStyle = "#d97706";
+    ctx.lineWidth = 2.8;
+
+    if (key === "fixed") {
+      const cx = 290, cy = 76, r = 24;
+      const loadY = 275 - liftPx;
+      const gaugeY = 165 + liftPx;
+
+      ctx.strokeStyle = "#475569";
+      ctx.beginPath();
+      ctx.moveTo(cx, 36);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#d97706";
+      ctx.beginPath();
+      ctx.moveTo(cx - r, loadY + 8);
+      ctx.lineTo(cx - r, cy);
+      ctx.arc(cx, cy, r, Math.PI, 0, false);
+      ctx.lineTo(cx + r, gaugeY - 14);
+      ctx.stroke();
+
+      drawSheave(cx, cy, r, rot);
+      drawLoadMass(cx - r, loadY, data.m, false);
+      drawGauge(cx + r, gaugeY, "down", data.realPull);
+    } else if (key === "movable") {
+      const anchorX = 250, r = 24;
+      const pulleyY = 250 - liftPx;
+      const gaugeY = 175 - liftPx * 1.4;
+
+      ctx.beginPath();
+      ctx.moveTo(anchorX, 36);
+      ctx.lineTo(anchorX, pulleyY);
+      ctx.arc(anchorX + r, pulleyY, r, Math.PI, 0, true);
+      ctx.lineTo(anchorX + r * 2, gaugeY + 14);
+      ctx.stroke();
+
+      drawSheave(anchorX + r, pulleyY, r, -rot);
+      drawLoadMass(anchorX + r, pulleyY + 24, data.m, true);
+      drawGauge(anchorX + r * 2, gaugeY, "up", data.realPull);
+    } else if (key === "compound") {
+      const cx = 280, topY = 76, botY = 240 - liftPx;
+      const gaugeY = 135 + liftPx * 1.8;
+
+      ctx.strokeStyle = "#475569";
+      ctx.beginPath();
+      ctx.moveTo(cx, 36);
+      ctx.lineTo(cx, topY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#d97706";
+      ctx.beginPath();
+      ctx.moveTo(cx - 22, topY + 12);
+      ctx.lineTo(cx - 22, botY);
+      ctx.lineTo(cx - 12, topY);
+      ctx.lineTo(cx + 12, botY);
+      ctx.lineTo(cx + 22, topY);
+      ctx.lineTo(cx + 65, gaugeY - 14);
+      ctx.stroke();
+
+      drawSheave(cx, topY, 24, rot);
+      drawSheave(cx, topY, 15, rot * 1.25);
+
+      drawSheave(cx, botY, 24, -rot);
+      drawSheave(cx, botY, 15, -rot * 1.25);
+
+      drawLoadMass(cx, botY + 24, data.m, true);
+      drawGauge(cx + 65, gaugeY, "down", data.realPull);
+    }
+  }
+
+  function step() {
+    const data = calcForSetup(inputs.setup.value);
+    const userPull = Math.max(0, parseFloat(inputs.appliedForce.value) || 0);
+    if (userPull < data.realPull || data.m <= 0) {
+      running = false;
+      return;
+    }
+    progress += 0.01;
+    if (progress >= 1) {
+      progress = 1;
+      running = false;
+    }
+    updateUI();
+    render();
+    if (running) rafId = requestAnimationFrame(step);
+  }
+
+  document.getElementById("steadyBtn").addEventListener("click", function() {
+    inputs.accel.value = "0.00";
+    updateUI();
+    if (progress >= 1) progress = 0;
+    if (!running) {
+      running = true;
+      step();
+    }
+  });
+
+  document.getElementById("jerkBtn").addEventListener("click", function() {
+    inputs.accel.value = "0.60";
+    const data = calcForSetup(inputs.setup.value);
+    if (parseFloat(inputs.appliedForce.value) < data.realPull) {
+      inputs.appliedForce.value = (data.realPull + 0.5).toFixed(2);
+    }
+    updateUI();
+    if (progress >= 1) progress = 0;
+    if (!running) {
+      running = true;
+      step();
+    }
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function() {
+    running = false;
+    cancelAnimationFrame(rafId);
+    progress = 0;
+    inputs.accel.value = "0.00";
+    updateUI();
+    render();
+  });
+
+  Object.values(inputs).forEach(function(el) {
+    el.addEventListener("input", function() {
+      running = false;
+      cancelAnimationFrame(rafId);
+      progress = 0;
+      updateUI();
+      render();
+    });
+  });
+
+  updateUI();
+  render();
+</script>
+</body>
+</html>
